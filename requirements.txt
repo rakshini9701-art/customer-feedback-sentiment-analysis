@@ -1,4 +1,5 @@
-tensorflow>=2.12
+streamlit
+tensorflow>=2.16
 numpy
 pandas
 scikit-learn
