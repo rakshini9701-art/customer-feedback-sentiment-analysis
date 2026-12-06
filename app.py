@@ -27,7 +27,14 @@ from tensorflow.keras.preprocessing.text import Tokenizer
 from tensorflow.keras.preprocessing.sequence import pad_sequences
 from tensorflow.keras.callbacks import EarlyStopping, ReduceLROnPlateau
 
+try:  # general-purpose English sentiment lexicon used as a cross-check
+    from vaderSentiment.vaderSentiment import SentimentIntensityAnalyzer
+    _VADER = SentimentIntensityAnalyzer()
+except Exception:
+    _VADER = None
+
 # ----------------------------------------------------------------- config
+LEX_STRONG = 0.30  # |compound| at or above this counts as a strong lexicon signal
 SEED = 42
 CSV_NAME = "customer_feedback_diverse.csv"
 BASE_DIR = os.path.dirname(os.path.abspath(__file__))
@@ -184,6 +191,34 @@ def word_importance(text, target_idx):
     return list(zip(words, (base - probs).tolist()))
 
 
+def lexicon_compound(text):
+    return None if _VADER is None else float(_VADER.polarity_scores(str(text))["compound"])
+
+
+def final_decision(probs, text, classes, use_lexicon=True):
+    """Combine the BiLSTM prediction with the lexicon cross-check.
+
+    The BiLSTM is trained on a small template-style dataset, so it can be confidently wrong on
+    unfamiliar wording. When the lexicon gives a strong signal that contradicts it, the lexicon wins
+    and the result is flagged for review.
+    """
+    top = int(np.argmax(probs))
+    model_label, model_conf = classes[top], float(probs[top])
+    comp = lexicon_compound(text) if use_lexicon else None
+    lex_label = None
+    if comp is not None:
+        lex_label = "positive" if comp >= LEX_STRONG else "negative" if comp <= -LEX_STRONG else None
+    if lex_label is None:
+        status = "model only" if comp is None else "no strong lexicon signal"
+        final = model_label
+    elif lex_label == model_label:
+        status, final = "confirmed by lexicon", model_label
+    else:
+        status, final = "lexicon override", lex_label
+    return {"model_label": model_label, "model_conf": model_conf, "compound": comp,
+            "final": final, "status": status, "conflict": status == "lexicon override"}
+
+
 def highlight_html(scores):
     top = max(abs(s) for _, s in scores) or 1e-9
     spans = []
@@ -224,6 +259,8 @@ with st.sidebar:
     st.caption("BiLSTM + Attention · TensorFlow/Keras")
     threshold = st.slider("Minimum confidence", 50, 99, 70, help="Predictions below this are flagged as uncertain.") / 100
     explain = st.toggle("Explain predictions (word influence)", value=True)
+    use_lex = st.toggle("Lexicon cross-check", value=_VADER is not None, disabled=_VADER is None,
+                        help="Compares the BiLSTM with a general English sentiment lexicon and flags disagreements.")
     st.markdown("---")
     st.metric("Test accuracy", f"{meta['accuracy'] * 100:.2f}%")
     st.caption(f"Model parameters: {meta['params']:,}  \nVocabulary: {meta['vocab_size']:,} words  \nTrained: {meta['trained_at']}")
@@ -257,8 +294,9 @@ with tab_single:
         else:
             probs = predict_proba([text])[0]
             top = int(np.argmax(probs))
-            label, conf = classes[top], float(probs[top])
-            uncertain = conf < threshold
+            dec = final_decision(probs, text, classes, use_lex)
+            label, conf = dec["final"], dec["model_conf"]
+            uncertain = (conf < threshold and not dec["conflict"]) and dec["status"] != "confirmed by lexicon"
 
             left, right = st.columns([1, 1])
             with left:
@@ -266,10 +304,18 @@ with tab_single:
                 color = "#f59e0b" if uncertain else COLORS.get(label, "#334155")
                 st.markdown(f"<span class='badge' style='background:{color}'>"
                             f"{ICONS.get(label, '')} {shown}</span>", unsafe_allow_html=True)
-                st.metric("Confidence", f"{conf * 100:.2f}%")
-                if uncertain:
+                m1, m2 = st.columns(2)
+                m1.metric(f"BiLSTM says {dec['model_label']}", f"{conf * 100:.1f}%")
+                m2.metric("Lexicon score", "n/a" if dec["compound"] is None else f"{dec['compound']:+.2f}",
+                          help="-1 = very negative, +1 = very positive (VADER lexicon).")
+                if dec["conflict"]:
+                    st.warning(f"The BiLSTM predicted **{dec['model_label']}**, but the sentiment lexicon found a "
+                               f"strong **{label}** signal, so the lexicon result is shown. Please review manually.")
+                elif uncertain:
                     st.warning(f"Confidence is below {threshold * 100:.0f}%. The closest label is "
                                f"**{label}**, but please review this feedback manually.")
+                else:
+                    st.caption(f"Decision: {dec['status']}.")
             with right:
                 st.write("**Probability by class**")
                 for c, p in sorted(zip(classes, probs), key=lambda t: -t[1]):
@@ -287,7 +333,9 @@ with tab_single:
 
             st.session_state["history"].append({
                 "Time": datetime.now().strftime("%H:%M:%S"), "Feedback": text.strip(),
-                "Sentiment": "uncertain" if uncertain else label, "Confidence %": round(conf * 100, 2)})
+                "Sentiment": "uncertain" if uncertain else label, "BiLSTM confidence %": round(conf * 100, 2),
+                "Lexicon score": None if dec["compound"] is None else round(dec["compound"], 2),
+                "Decision": dec["status"]})
 
     if st.session_state["history"]:
         st.markdown("#### Prediction history (this session)")
@@ -324,10 +372,22 @@ with tab_batch:
         with st.spinner(f"Analyzing {len(texts):,} feedback entries..."):
             probs = predict_proba(texts)
         idx = probs.argmax(axis=1)
+        decs = [final_decision(p, t, classes, use_lex) for p, t in zip(probs, texts)]
         out = source_df.copy()
-        out["predicted_sentiment"] = [classes[i] for i in idx]
-        out["confidence_%"] = (probs.max(axis=1) * 100).round(2)
-        out["needs_review"] = probs.max(axis=1) < threshold
+        out["bilstm_prediction"] = [classes[i] for i in idx]
+        out["bilstm_confidence_%"] = (probs.max(axis=1) * 100).round(2)
+        out["lexicon_score"] = [None if d["compound"] is None else round(d["compound"], 2) for d in decs]
+        out["predicted_sentiment"] = [d["final"] for d in decs]
+        out["needs_review"] = [d["conflict"] or d["model_conf"] < threshold for d in decs]
+
+        label_cols = [c for c in out.columns if c.lower() in ("sentiment", "label", "actual_sentiment")]
+        if label_cols:
+            actual = out[label_cols[0]].astype(str).str.strip().str.lower()
+            a1 = float((out["bilstm_prediction"] == actual).mean() * 100)
+            a2 = float((out["predicted_sentiment"] == actual).mean() * 100)
+            e1, e2 = st.columns(2)
+            e1.metric(f"Accuracy vs your '{label_cols[0]}' column: BiLSTM only", f"{a1:.1f}%")
+            e2.metric("Accuracy with lexicon cross-check", f"{a2:.1f}%")
 
         counts = out["predicted_sentiment"].value_counts()
         m = st.columns(len(classes) + 1)
@@ -377,9 +437,10 @@ with tab_perf:
     g1, g2 = st.columns(2)
     g1.line_chart(pd.DataFrame({"Training": h["accuracy"], "Validation": h["val_accuracy"]}), y_label="Accuracy", x_label="Epoch")
     g2.line_chart(pd.DataFrame({"Training": h["loss"], "Validation": h["val_loss"]}), y_label="Loss", x_label="Epoch")
-    st.info("Exact duplicate feedback is removed before the train/test split, so the test score reflects text the model "
-            "has not seen. Scores near 100% usually mean the dataset is very uniform, so real-world feedback with "
-            "different wording may score lower.")
+    st.info("Exact duplicate feedback is removed before the train/test split. The score above is measured on this "
+            "dataset's own test split. The dataset is template-generated with a very small vocabulary, so a near-perfect "
+            "score here does not mean perfect accuracy on real customer reviews. To measure real-world accuracy, upload "
+            "your own labelled CSV (with a 'sentiment' column) in the Batch analysis tab.")
 
 # ----------------------------------------------------------------- tab 4
 with tab_data:
@@ -389,7 +450,8 @@ with tab_data:
     m[0].metric("Feedback entries", f"{len(df_clean):,}")
     m[1].metric("Unique texts", f"{df_clean['feedback'].nunique():,}")
     m[2].metric("Avg. words per entry", f"{lens.mean():.1f}")
-    m[3].metric("Longest entry (words)", f"{int(lens.max())}")
+    m[3].metric("Distinct words", f"{len({w for t in df_clean['feedback'] for w in t.split()}):,}",
+                help="A very small vocabulary means the model has not seen most everyday words.")
 
     c1, c2 = st.columns(2)
     with c1:
@@ -429,8 +491,13 @@ and shows how confident it is.
 | Evaluation | Accuracy, precision, recall, F1-score, confusion matrix |
 | Explainability | Word-level influence by occlusion |
 
-**Limitations:** the model only knows English and the style of the training data. Sarcasm, mixed opinions and very
-short texts can be misclassified, so use the confidence threshold and review low-confidence results manually.
+**Decision logic:** the BiLSTM gives the primary prediction. A general English sentiment lexicon (VADER) acts as a
+second opinion: if it finds a strong signal that contradicts the BiLSTM, the lexicon result is shown and flagged for review.
+
+**Limitations:** the training dataset is template-generated and uses only a few hundred distinct words, so the
+BiLSTM can be wrong on unfamiliar wording. No sentiment system is 100% accurate on real text; sarcasm, mixed opinions and
+very short texts are hard. Use the confidence threshold and review flagged results manually. Training on a larger,
+real-world labelled dataset is the main way to improve accuracy.
 
 **Author:** S. Rakshini · B.Tech Artificial Intelligence and Data Science, Mount Zion College of Engineering and Technology
 """)
