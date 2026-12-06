@@ -1,56 +1,69 @@
-# Customer Feedback Sentiment Analysis (BiLSTM + Attention)
+# 💬 Customer Feedback Sentiment Analysis
 
-A deep learning NLP mini-project that classifies customer feedback as **Positive**, **Negative** or **Neutral**, and reports a confidence percentage for new feedback.
+A deep learning NLP application that classifies customer feedback as **Positive**, **Negative** or **Neutral**, shows its confidence, and explains which words drove the result.
+
+**Live demo:** https://customer-feedback-sentiment-analysis-hyrcvg4krmwczi3yjzg9ki.streamlit.app
+
+![Python](https://img.shields.io/badge/Python-3.x-blue) ![TensorFlow](https://img.shields.io/badge/TensorFlow-Keras-orange) ![Streamlit](https://img.shields.io/badge/App-Streamlit-red)
+
+## Features
+
+- **Single analysis:** sentiment label, BiLSTM confidence, lexicon score and probability by class
+- **Word-level explanation:** highlights words that pushed the prediction towards or away from the result
+- **Lexicon cross-check:** a general English sentiment lexicon (VADER) acts as a second opinion; strong disagreements are flagged for review
+- **Batch analysis:** upload a CSV or paste many reviews, then download the results; if the file has a `sentiment` column the app reports accuracy against it
+- **Model performance dashboard:** accuracy, precision, recall, F1-score, confusion matrix, training curves
+- **Dataset explorer:** class balance, common words per sentiment, searchable data
+- **Adjustable confidence threshold** for flagging uncertain predictions
 
 ## Architecture
 
 ```
-Customer Feedback → Cleaning → Tokenization → Padding → Embedding
-→ Bidirectional LSTM → Attention → Dense + Dropout → Softmax (Positive / Negative / Neutral)
+Feedback → Cleaning → Tokenization → Padding → Embedding
+→ Bidirectional LSTM → Attention → Dense + Dropout → Softmax
+                                                      ↓
+                                  Lexicon (VADER) cross-check → Final decision
 ```
 
 ## Tech Stack
 
-Python, TensorFlow/Keras, NumPy, Pandas, Scikit-learn, Matplotlib, Seaborn
+Python · TensorFlow/Keras · Scikit-learn · Pandas · NumPy · Matplotlib · Seaborn · Streamlit · VADER
 
 ## Project Structure
 
 ```
 .
-├── sentiment_analysis.py   # training, evaluation and prediction
+├── app.py                  # Streamlit web application
+├── sentiment_analysis.py   # standalone training / evaluation script
 ├── data/
-│   └── customer_feedback_diverse.csv   # columns: feedback, sentiment
-├── model/                  # created automatically after training
+│   └── customer_feedback_diverse.csv
+├── .streamlit/config.toml  # app theme
 ├── requirements.txt
 └── README.md
 ```
 
-## How to Run
+## Run Locally
 
 ```bash
 git clone https://github.com/rakshini9701-art/customer-feedback-sentiment-analysis.git
 cd customer-feedback-sentiment-analysis
 pip install -r requirements.txt
-python sentiment_analysis.py
+streamlit run app.py
 ```
 
-The script trains the model, shows the confusion matrix and accuracy/loss curves, saves the model, then lets you type new feedback to predict its sentiment.
+The first launch trains the model from the dataset (a few minutes) and caches it.
 
-## Sample Output
+## Results and Limitations
 
-```
-Enter new customer feedback: The battery drains very quickly and I am disappointed with the product.
-Predicted Sentiment: NEGATIVE
-Confidence: 90.83 %
-```
+On this project's dataset the BiLSTM reaches very high test accuracy, but that number should be read with care:
 
-## Future Scope
+- The dataset is **template-generated** and uses only about 190 distinct words. Many common words (for example "disappointed", "love", "terrible") never appear in it.
+- Exact duplicate texts are removed before the train/test split, but near-identical template sentences remain, so the test score is optimistic.
+- On real-world wording the BiLSTM alone can be wrong, which is why the app adds a lexicon cross-check and a confidence threshold.
+- No sentiment classifier is 100% accurate on real text. Sarcasm, mixed opinions and very short texts are hard.
 
-- Larger real-world datasets
-- Multi-language support
-- Identify specific customer problems
-- Web dashboard and real-time feedback analysis
+**Future work:** train on a larger real-world labelled dataset, use pretrained language models, support multiple languages, and add aspect-level analysis (battery, delivery, price).
 
 ## Author
 
-S. Rakshini – B.Tech Artificial Intelligence and Data Science, Mount Zion College of Engineering and Technology
+**S. Rakshini** · B.Tech Artificial Intelligence and Data Science, Mount Zion College of Engineering and Technology
