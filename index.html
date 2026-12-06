@@ -1,108 +1,69 @@
-<!doctype html>
-<html lang="en">
-<head>
-<meta charset="utf-8">
-<meta name="viewport" content="width=device-width, initial-scale=1">
-<title>Customer Feedback Sentiment Analysis</title>
-<meta name="description" content="BiLSTM + Attention sentiment analysis of customer feedback, with a live Streamlit demo.">
-<style>
-  :root{--bg:#ffffff;--card:#f1f5f9;--text:#0f172a;--muted:#475569;--accent:#2563eb;--border:#e2e8f0;}
-  @media (prefers-color-scheme: dark){:root{--bg:#0b1220;--card:#131c2e;--text:#e5e7eb;--muted:#94a3b8;--accent:#60a5fa;--border:#1f2a40;}}
-  *{box-sizing:border-box}
-  body{margin:0;font-family:system-ui,-apple-system,"Segoe UI",Roboto,sans-serif;background:var(--bg);color:var(--text);line-height:1.6}
-  .wrap{max-width:960px;margin:0 auto;padding:0 20px}
-  header{padding:72px 0 48px;text-align:center}
-  h1{font-size:clamp(1.9rem,5vw,3rem);margin:0 0 12px;line-height:1.15}
-  .sub{color:var(--muted);font-size:1.15rem;max-width:640px;margin:0 auto 28px}
-  .btns{display:flex;gap:12px;justify-content:center;flex-wrap:wrap}
-  .btn{display:inline-block;padding:12px 22px;border-radius:10px;font-weight:600;text-decoration:none;border:1px solid var(--accent)}
-  .primary{background:var(--accent);color:#fff}
-  .secondary{color:var(--accent)}
-  section{padding:36px 0}
-  h2{font-size:1.5rem;margin:0 0 18px}
-  .grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(250px,1fr));gap:16px}
-  .card{background:var(--card);border:1px solid var(--border);border-radius:14px;padding:18px}
-  .card h3{margin:0 0 6px;font-size:1.05rem}
-  .card p{margin:0;color:var(--muted);font-size:.95rem}
-  .flow{display:flex;flex-wrap:wrap;gap:8px;align-items:center;justify-content:center}
-  .step{background:var(--card);border:1px solid var(--border);padding:8px 14px;border-radius:999px;font-size:.9rem}
-  .arrow{color:var(--muted)}
-  .tags{display:flex;flex-wrap:wrap;gap:8px}
-  .tag{background:var(--card);border:1px solid var(--border);padding:6px 14px;border-radius:999px;font-size:.9rem}
-  pre{background:var(--card);border:1px solid var(--border);border-radius:12px;padding:16px;overflow:auto;font-size:.9rem}
-  .note{border-left:4px solid var(--accent);background:var(--card);padding:14px 18px;border-radius:0 12px 12px 0}
-  footer{padding:36px 0 56px;text-align:center;color:var(--muted);border-top:1px solid var(--border);margin-top:24px}
-  footer a{color:var(--accent);text-decoration:none}
-</style>
-</head>
-<body>
-<div class="wrap">
-  <header>
-    <h1>💬 Customer Feedback Sentiment Analysis</h1>
-    <p class="sub">A deep learning NLP system that classifies customer feedback as positive, negative or neutral, shows its confidence, and explains which words drove the result.</p>
-    <div class="btns">
-      <a class="btn primary" href="https://github.com/rakshini9701-art/customer-feedback-sentiment-analysis" target="_blank" rel="noopener">View source code on GitHub</a>
-    </div>
-  </header>
+# 💬 Customer Feedback Sentiment Analysis
 
-  <section>
-    <h2>Features</h2>
-    <div class="grid">
-      <div class="card"><h3>Sentiment + confidence</h3><p>Classifies feedback as positive, negative or neutral with a probability for each class.</p></div>
-      <div class="card"><h3>Word-level explanation</h3><p>Highlights the words that pushed the prediction towards or away from the result.</p></div>
-      <div class="card"><h3>Lexicon cross-check</h3><p>A general English sentiment lexicon (VADER) acts as a second opinion and flags disagreements for review.</p></div>
-      <div class="card"><h3>Batch analysis</h3><p>Upload a CSV or paste many reviews, download results, and measure accuracy against your own labels.</p></div>
-      <div class="card"><h3>Performance dashboard</h3><p>Accuracy, precision, recall, F1-score, confusion matrix and training curves.</p></div>
-      <div class="card"><h3>Dataset explorer</h3><p>Class balance, common words per sentiment, and a searchable view of the data.</p></div>
-    </div>
-  </section>
+A deep learning NLP application that classifies customer feedback as **Positive**, **Negative** or **Neutral**, shows its confidence, and explains which words drove the result.
 
-  <section>
-    <h2>How it works</h2>
-    <div class="flow">
-      <span class="step">Feedback</span><span class="arrow">→</span>
-      <span class="step">Cleaning</span><span class="arrow">→</span>
-      <span class="step">Tokenization</span><span class="arrow">→</span>
-      <span class="step">Embedding</span><span class="arrow">→</span>
-      <span class="step">Bidirectional LSTM</span><span class="arrow">→</span>
-      <span class="step">Attention</span><span class="arrow">→</span>
-      <span class="step">Dense layers</span><span class="arrow">→</span>
-      <span class="step">Softmax</span><span class="arrow">→</span>
-      <span class="step">Lexicon check</span><span class="arrow">→</span>
-      <span class="step">Final decision</span>
-    </div>
-  </section>
+**Project website:** https://rakshini9701-art.github.io/customer-feedback-sentiment-analysis/
 
-  <section>
-    <h2>Tech stack</h2>
-    <div class="tags">
-      <span class="tag">Python</span><span class="tag">TensorFlow / Keras</span><span class="tag">Scikit-learn</span>
-      <span class="tag">Pandas</span><span class="tag">NumPy</span><span class="tag">Matplotlib</span>
-      <span class="tag">Seaborn</span><span class="tag">Streamlit</span><span class="tag">VADER</span>
-    </div>
-  </section>
+![Python](https://img.shields.io/badge/Python-3.x-blue) ![TensorFlow](https://img.shields.io/badge/TensorFlow-Keras-orange) ![Streamlit](https://img.shields.io/badge/App-Streamlit-red)
 
-  <section>
-    <h2>Results and limitations</h2>
-    <div class="note">
-      <p style="margin:0 0 8px">The BiLSTM scores very high on this project's own test data, but the dataset is template-generated and uses only about 190 distinct words, so that score is optimistic.</p>
-      <p style="margin:0">On unfamiliar real-world wording the model can be wrong, which is why the app adds a lexicon cross-check and a confidence threshold. No sentiment system is 100% accurate on real text. Future work: a larger real-world dataset, pretrained language models, multiple languages and aspect-level analysis.</p>
-    </div>
-  </section>
+## Features
 
-  <section>
-    <h2>Run it locally</h2>
-<pre>git clone https://github.com/rakshini9701-art/customer-feedback-sentiment-analysis.git
+- **Single analysis:** sentiment label, BiLSTM confidence, lexicon score and probability by class
+- **Word-level explanation:** highlights words that pushed the prediction towards or away from the result
+- **Lexicon cross-check:** a general English sentiment lexicon (VADER) acts as a second opinion; strong disagreements are flagged for review
+- **Batch analysis:** upload a CSV or paste many reviews, then download the results; if the file has a `sentiment` column the app reports accuracy against it
+- **Model performance dashboard:** accuracy, precision, recall, F1-score, confusion matrix, training curves
+- **Dataset explorer:** class balance, common words per sentiment, searchable data
+- **Adjustable confidence threshold** for flagging uncertain predictions
+
+## Architecture
+
+```
+Feedback → Cleaning → Tokenization → Padding → Embedding
+→ Bidirectional LSTM → Attention → Dense + Dropout → Softmax
+                                                      ↓
+                                  Lexicon (VADER) cross-check → Final decision
+```
+
+## Tech Stack
+
+Python · TensorFlow/Keras · Scikit-learn · Pandas · NumPy · Matplotlib · Seaborn · Streamlit · VADER
+
+## Project Structure
+
+```
+.
+├── app.py                  # Streamlit web application
+├── sentiment_analysis.py   # standalone training / evaluation script
+├── data/
+│   └── customer_feedback_diverse.csv
+├── .streamlit/config.toml  # app theme
+├── requirements.txt
+└── README.md
+```
+
+## Run Locally
+
+```bash
+git clone https://github.com/rakshini9701-art/customer-feedback-sentiment-analysis.git
 cd customer-feedback-sentiment-analysis
 pip install -r requirements.txt
-streamlit run app.py</pre>
-  </section>
+streamlit run app.py
+```
 
-  <footer>
-    <p><strong>S. Rakshini</strong> · B.Tech Artificial Intelligence and Data Science, Mount Zion College of Engineering and Technology</p>
-    <p><a href="https://github.com/rakshini9701-art" target="_blank" rel="noopener">GitHub</a> ·
-       <a href="https://www.linkedin.com/in/rakshini-s-b38b2035a/" target="_blank" rel="noopener">LinkedIn</a></p>
-  </footer>
-</div>
-</body>
-</html>
+The first launch trains the model from the dataset (a few minutes) and caches it.
+
+## Results and Limitations
+
+On this project's dataset the BiLSTM reaches very high test accuracy, but that number should be read with care:
+
+- The dataset is **template-generated** and uses only about 190 distinct words. Many common words (for example "disappointed", "love", "terrible") never appear in it.
+- Exact duplicate texts are removed before the train/test split, but near-identical template sentences remain, so the test score is optimistic.
+- On real-world wording the BiLSTM alone can be wrong, which is why the app adds a lexicon cross-check and a confidence threshold.
+- No sentiment classifier is 100% accurate on real text. Sarcasm, mixed opinions and very short texts are hard.
+
+**Future work:** train on a larger real-world labelled dataset, use pretrained language models, support multiple languages, and add aspect-level analysis (battery, delivery, price).
+
+## Author
+
+**S. Rakshini** · B.Tech Artificial Intelligence and Data Science, Mount Zion College of Engineering and Technology
